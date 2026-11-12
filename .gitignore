@@ -1,0 +1,57 @@
+# ---------- 操作系统 ----------
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---------- 编辑器 / IDE ----------
+.vscode/
+!.vscode/settings.json.example
+.idea/
+*.iml
+*.swp
+*~
+
+# ---------- Node.js ----------
+node_modules/
+dist/
+build/
+coverage/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.env
+.env.local
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# ---------- Java ----------
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# ---------- 本地数据与临时产物 ----------
+*.log
+tmp/
+temp/
+uploads/
+data/local/
+*.sqlite3
+*.db
+
+# ---------- 敏感信息 ----------
+*.pem
+*.key
+secrets.*
+config.local.*
+
+# ---------- 课程资料原件（AGENTS.md 规则 16） ----------
+docs/materials/
