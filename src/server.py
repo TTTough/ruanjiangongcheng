@@ -80,6 +80,21 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return user
 
+    def _citations(self, conn, qa_id):
+        rows = conn.execute(
+            "SELECT c.seq AS seq, c.chunk_id AS chunk_id, ch.content AS excerpt, "
+            "ch.page_no AS page_no, m.filename AS material_name "
+            "FROM citations c JOIN chunks ch ON ch.id = c.chunk_id "
+            "JOIN materials m ON m.id = ch.material_id "
+            "WHERE c.qa_id = ? ORDER BY c.seq",
+            (qa_id,),
+        ).fetchall()
+        return [
+            {"seq": r["seq"], "chunk_id": r["chunk_id"], "material_name": r["material_name"],
+             "page_no": r["page_no"], "excerpt": (r["excerpt"] or "")[:120]}
+            for r in rows
+        ]
+
     def _course_list(self, conn, user):
         if user["role"] == "admin":
             rows = conn.execute("SELECT * FROM courses ORDER BY id").fetchall()
@@ -142,21 +157,47 @@ class Handler(BaseHTTPRequestHandler):
                 out = []
                 for r in rows:
                     item = dict(r)
-                    cites = conn.execute(
-                        "SELECT c.seq AS seq, c.chunk_id AS chunk_id, ch.content AS excerpt, "
-                        "ch.page_no AS page_no, m.filename AS material_name "
-                        "FROM citations c JOIN chunks ch ON ch.id = c.chunk_id "
-                        "JOIN materials m ON m.id = ch.material_id "
-                        "WHERE c.qa_id = ? ORDER BY c.seq",
-                        (r["id"],),
-                    ).fetchall()
-                    item["citations"] = [
-                        {"seq": c["seq"], "chunk_id": c["chunk_id"], "material_name": c["material_name"],
-                         "page_no": c["page_no"], "excerpt": (c["excerpt"] or "")[:120]}
-                        for c in cites
-                    ]
+                    item["citations"] = self._citations(conn, r["id"])
                     out.append(item)
                 return self._ok(out)
+
+            if path == "/api/conversations":
+                user = self._require()
+                if not user:
+                    return
+                rows = conn.execute(
+                    "SELECT id, title, course_id, updated_at FROM conversations "
+                    "WHERE user_id = ? ORDER BY id DESC LIMIT 30",
+                    (user["id"],),
+                ).fetchall()
+                return self._ok([dict(r) for r in rows])
+
+            if path.startswith("/api/conversations/"):
+                user = self._require()
+                if not user:
+                    return
+                try:
+                    cid = int(path.rsplit("/", 1)[-1])
+                except ValueError:
+                    return self._err("会话编号无效")
+                conv = conn.execute(
+                    "SELECT * FROM conversations WHERE id = ? AND user_id = ?", (cid, user["id"])
+                ).fetchone()
+                if conv is None:
+                    return self._err("会话不存在", 404)
+                rows = conn.execute(
+                    "SELECT id, question, answer, status, created_at FROM qa_records "
+                    "WHERE conversation_id = ? ORDER BY id", (cid,),
+                ).fetchall()
+                msgs = []
+                for r in rows:
+                    item = dict(r)
+                    item["citations"] = self._citations(conn, r["id"])
+                    msgs.append(item)
+                return self._ok({
+                    "id": conv["id"], "title": conv["title"],
+                    "course_id": conv["course_id"], "messages": msgs,
+                })
 
             if path == "/api/stats":
                 user = self._require(["teacher", "admin"])
@@ -178,6 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                     "feedback": gov_stats.feedback_summary(conn, course_id),
                     "total": total,
                     "refused": refused,
+                    "daily": gov_stats.daily_counts(conn, course_id) if hasattr(gov_stats, "daily_counts") else [],
                 })
 
             if path == "/api/params":
@@ -216,12 +258,36 @@ class Handler(BaseHTTPRequestHandler):
                 user = self._require()
                 if not user:
                     return
+                course_id = int(body.get("course_id", 0))
                 try:
-                    result = pipeline.ask(
-                        conn, user["id"], int(body.get("course_id", 0)), body.get("question", "")
-                    )
+                    result = pipeline.ask(conn, user["id"], course_id, body.get("question", ""))
                 except pipeline.QaError as exc:
                     return self._err(str(exc))
+
+                conv_id = body.get("conversation_id")
+                if conv_id:
+                    conv = conn.execute(
+                        "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+                        (conv_id, user["id"]),
+                    ).fetchone()
+                    if conv is None:
+                        conv_id = None
+                if not conv_id:
+                    title = (body.get("question") or "").strip()[:30] or "新对话"
+                    conv_id = conn.execute(
+                        "INSERT INTO conversations(user_id, course_id, title) VALUES (?, ?, ?)",
+                        (user["id"], course_id, title),
+                    ).lastrowid
+                conn.execute(
+                    "UPDATE qa_records SET conversation_id = ? WHERE id = ?",
+                    (conv_id, result["qa_id"]),
+                )
+                conn.execute(
+                    "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (conv_id,),
+                )
+                conn.commit()
+                result["conversation_id"] = conv_id
                 return self._ok(result)
 
             if path == "/api/feedback":
