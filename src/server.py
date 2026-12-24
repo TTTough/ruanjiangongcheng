@@ -139,7 +139,24 @@ class Handler(BaseHTTPRequestHandler):
                     args.append(int(course_id))
                 sql += " ORDER BY id DESC LIMIT 20"
                 rows = conn.execute(sql, args).fetchall()
-                return self._ok([dict(r) for r in rows])
+                out = []
+                for r in rows:
+                    item = dict(r)
+                    cites = conn.execute(
+                        "SELECT c.seq AS seq, c.chunk_id AS chunk_id, ch.content AS excerpt, "
+                        "ch.page_no AS page_no, m.filename AS material_name "
+                        "FROM citations c JOIN chunks ch ON ch.id = c.chunk_id "
+                        "JOIN materials m ON m.id = ch.material_id "
+                        "WHERE c.qa_id = ? ORDER BY c.seq",
+                        (r["id"],),
+                    ).fetchall()
+                    item["citations"] = [
+                        {"seq": c["seq"], "chunk_id": c["chunk_id"], "material_name": c["material_name"],
+                         "page_no": c["page_no"], "excerpt": (c["excerpt"] or "")[:120]}
+                        for c in cites
+                    ]
+                    out.append(item)
+                return self._ok(out)
 
             if path == "/api/stats":
                 user = self._require(["teacher", "admin"])
