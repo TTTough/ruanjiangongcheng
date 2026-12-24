@@ -73,5 +73,14 @@ class TestQaPipeline(unittest.TestCase):
             pipeline.ask(self.conn, 1, 1, "梯度消失", retriever=_fake_hit)
 
 
+    def test_clip_stops_at_sentence_boundary(self):
+        from src.qa.pipeline import _clip
+        self.assertEqual("第一句话。", _clip("第一句话。第二句话。第三句话。", 6))
+
+    def test_refusal_reports_no_hit(self):
+        res = pipeline.ask(self.conn, 1, 1, "今天食堂吃什么", retriever=_fake_empty)
+        self.assertEqual("no_hit", res["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()
