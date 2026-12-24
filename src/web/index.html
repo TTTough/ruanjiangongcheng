@@ -836,13 +836,26 @@ async function loadStats() {
         <span class="bar-num">${fb[k]}</span></div>`;
     });
 
+    let dayBars = '';
+    const daily = d.daily || [];
+    if (daily.length) {
+      const mx = Math.max.apply(null, daily.map(x => x.total).concat([1]));
+      dayBars = daily.map(x =>
+        `<div class="bar-row"><span class="bar-label">${esc(x.date)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round(x.total / mx * 100)}%"></div></div>
+          <span class="bar-num">${x.total}</span></div>`).join('');
+    }
+
     const table = d.unanswered.length
       ? `<table><thead><tr><th>提问原文</th><th>时间</th></tr></thead><tbody>` +
         d.unanswered.map(u => `<tr><td>${esc(u.question)}</td><td class="score-tag">${esc(u.created_at || '')}</td></tr>`).join('') +
         `</tbody></table>`
       : '<div class="empty">暂无未命中问题 🎉</div>';
 
-    box.innerHTML = (bars ? `<div style="padding:12px 0 4px">${bars}</div>` : '') + table;
+    box.innerHTML =
+      (dayBars ? `<div style="padding:12px 0 4px"><div class="side-label">近 7 天提问量</div>${dayBars}</div>` : '') +
+      (bars ? `<div style="padding:12px 0 4px"><div class="side-label">反馈分布</div>${bars}</div>` : '') +
+      table;
   } catch (e) {
     box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
