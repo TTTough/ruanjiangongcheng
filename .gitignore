@@ -55,3 +55,6 @@ config.local.*
 
 # ---------- 课程资料原件（AGENTS.md 规则 16） ----------
 docs/materials/
+
+# 本地数据（演示资料、sqlite 数据库）
+data/
