@@ -50,5 +50,15 @@ class TestGovernance(unittest.TestCase):
             stats.submit_feedback(self.conn, 2, 1, "引用有误")  # 必须指定 citation_id
 
 
+    def test_daily_counts(self):
+        self.conn.execute("INSERT INTO qa_records(course_id, user_id, question, answer, status) VALUES (1, 1, 'q1', '', '已生成')")
+        self.conn.execute("INSERT INTO qa_records(course_id, user_id, question, answer, status) VALUES (1, 1, 'q2', '', '已拒答')")
+        self.conn.commit()
+        rows = stats.daily_counts(self.conn, 1)
+        self.assertEqual(1, len(rows))
+        self.assertEqual(2, rows[0]["total"])
+        self.assertEqual(1, rows[0]["refused"])
+
+
 if __name__ == "__main__":
     unittest.main()
