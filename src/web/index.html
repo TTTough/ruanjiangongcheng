@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课程问答 · 智能问答与知识检索系统</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --line: #e5e7eb;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --ok: #059669;
+    --warn: #d97706;
+    --danger: #dc2626;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- 登录 ---------- */
+  #login-view {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: linear-gradient(160deg, #eef2ff 0%, #f5f6fa 45%, #f0f9ff 100%);
+  }
+  .login-card {
+    width: 380px;
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 32px 28px;
+  }
+  .login-card h1 { font-size: 20px; margin: 0 0 4px; }
+  .login-card p.sub { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--accent); border-color: var(--line); }
+  .btn.block { width: 100%; padding: 11px; }
+  .quick {
+    display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;
+  }
+  .quick button {
+    flex: 1; padding: 7px 8px; font-size: 12px; border-radius: 8px;
+    border: 1px dashed var(--line); background: #fafafa; color: var(--muted); cursor: pointer;
+  }
+  .quick button:hover { border-color: var(--accent); color: var(--accent); }
+  .err { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  /* ---------- 主界面 ---------- */
+  header {
+    height: 56px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+  }
+  .brand { font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .who { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+  .who b { color: var(--text); font-weight: 600; }
+  .layout { display: flex; min-height: calc(100vh - 56px); }
+  aside {
+    width: 208px;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    padding: 16px 12px;
+    flex-shrink: 0;
+  }
+  .side-label { font-size: 11px; color: var(--muted); letter-spacing: .04em; margin: 4px 8px 6px; }
+  .course-select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; font-size: 13px; margin-bottom: 14px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 8px; cursor: pointer;
+    color: var(--text); font-size: 14px; margin-bottom: 2px;
+  }
+  .nav-item:hover { background: #f3f4f6; }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  main { flex: 1; padding: 24px 28px; overflow: auto; }
+  .panel { max-width: 860px; margin: 0 auto; }
+  h2.page-title { font-size: 17px; margin: 0 0 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow);
+  }
+
+  /* ---------- 问答 ---------- */
+  #chat { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+  .msg { max-width: 92%; }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--accent);
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 14px 14px 4px 14px;
+    white-space: pre-wrap;
+  }
+  .msg.bot { align-self: flex-start; width: 100%; }
+  .ans-card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .badge {
+    display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px;
+    vertical-align: middle;
+  }
+  .badge.ok { background: #ecfdf5; color: var(--ok); border: 1px solid #a7f3d0; }
+  .badge.gray { background: #f3f4f6; color: var(--muted); border: 1px solid var(--line); }
+  .score { color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .ans-text { margin: 8px 0 10px; white-space: pre-wrap; }
+  .cites { display: flex; flex-direction: column; gap: 8px; }
+  details.cite {
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    background: #fafafa;
+  }
+  details.cite summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  details.cite .excerpt { color: var(--muted); font-size: 13px; margin-top: 6px; white-space: pre-wrap; }
+  .ask-box { display: flex; gap: 8px; }
+  .ask-box input {
+    flex: 1; padding: 11px 14px; border-radius: 10px;
+    border: 1px solid var(--line); font-size: 14px; outline: none;
+  }
+  .ask-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .1); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .hint code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+
+  /* ---------- 表格 ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .stat-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .stat {
+    flex: 1; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .stat .num { font-size: 22px; font-weight: 600; }
+  .stat .lbl { color: var(--muted); font-size: 12px; }
+  .param-input {
+    width: 96px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 13px;
+  }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #111827; color: #fff; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none;
+  }
+  .toast.show { opacity: .92; }
+  .tag { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ================= 登录 ================= -->
+<div id="login-view">
+  <div class="login-card">
+    <h1>课程问答系统</h1>
+    <p class="sub">面向课程学习的智能问答与知识检索</p>
+    <div class="field">
+      <label>用户名</label>
+      <input id="login-user" placeholder="例如 student1" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input id="login-pass" type="password" placeholder="演示密码 123456" autocomplete="current-password">
+    </div>
+    <button class="btn block" onclick="doLogin()">登 录</button>
+    <div class="quick">
+      <button onclick="quickLogin('student1')">学生登录</button>
+      <button onclick="quickLogin('teacher1')">教师登录</button>
+      <button onclick="quickLogin('admin')">管理员登录</button>
+    </div>
+    <div class="err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- ================= 主界面 ================= -->
+<div id="app" class="hidden">
+  <header>
+    <div class="brand"><span class="dot"></span>课程问答系统</div>
+    <div class="who">
+      <span id="who-name"></span>
+      <span class="tag" id="who-role"></span>
+      <button class="btn ghost" style="padding:5px 10px;font-size:12px" onclick="logout()">退出</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="side-label">当前课程</div>
+      <select id="course-select" class="course-select" onchange="onCourseChange()"></select>
+      <div class="side-label">功能</div>
+      <div id="nav"></div>
+    </aside>
+    <main>
+      <div id="panel-ask" class="panel hidden">
+        <h2 class="page-title">提问</h2>
+        <div id="chat"></div>
+        <div class="ask-box">
+          <input id="question-input" placeholder="输入你的问题，例如：梯度消失怎么缓解？"
+                 onkeydown="if(event.key==='Enter')ask()">
+          <button class="btn" id="ask-btn" onclick="ask()">发送</button>
+        </div>
+        <div class="hint">试试：<code>梯度消失怎么缓解</code>　<code>卷积神经网络有哪些层</code>　<code>如何做红烧肉</code>（应被拒答）</div>
+      </div>
+
+      <div id="panel-history" class="panel hidden">
+        <h2 class="page-title">我的历史提问</h2>
+        <div class="card" id="history-box"></div>
+      </div>
+
+      <div id="panel-stats" class="panel hidden">
+        <h2 class="page-title">未命中问题（知识库缺什么）</h2>
+        <div class="stat-row" id="stat-row"></div>
+        <div class="card" id="stats-box"></div>
+      </div>
+
+      <div id="panel-params" class="panel hidden">
+        <h2 class="page-title">参数配置</h2>
+        <div class="card" id="params-box"></div>
+      </div>
+
+      <div id="panel-logs" class="panel hidden">
+        <h2 class="page-title">操作日志</h2>
+        <div class="card" id="logs-box"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let state = {
+  token: localStorage.getItem('qa_token') || '',
+  user: null,
+  courses: [],
+  courseId: null,
+  tab: ''
+};
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers['X-Token'] = state.token;
+  const res = await fetch(path, { method: opts.method || 'GET', headers: headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await res.json();
+  if (data.code !== 0) {
+    if (res.status === 401) { localStorage.removeItem('qa_token'); state.token = ''; }
+    throw new Error(data.message || '请求失败');
+  }
+  return data.data;
+}
+
+function quickLogin(name) {
+  $('login-user').value = name;
+  $('login-pass').value = '123456';
+  doLogin();
+}
+
+async function doLogin() {
+  const user = $('login-user').value.trim();
+  const pass = $('login-pass').value;
+  $('login-err').textContent = '';
+  try {
+    const data = await api('/api/login', { method: 'POST', body: { username: user, password: pass } });
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem('qa_token', data.token);
+    await enterApp();
+  } catch (e) {
+    $('login-err').textContent = e.message;
+  }
+}
+
+async function logout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) {}
+  localStorage.removeItem('qa_token');
+  state.token = ''; state.user = null;
+  $('app').classList.add('hidden');
+  $('login-view').classList.remove('hidden');
+}
+
+const ROLE_NAMES = { student: '学生', teacher: '教师', assistant: '助教', admin: '管理员' };
+
+async function enterApp() {
+  try {
+    state.user = await api('/api/me');
+    state.courses = await api('/api/courses');
+  } catch (e) {
+    $('login-view').classList.remove('hidden');
+    $('app').classList.add('hidden');
+    return;
+  }
+  $('login-view').classList.add('hidden');
+  $('app').classList.remove('hidden');
+
+  $('who-name').textContent = state.user.display_name || state.user.username;
+  $('who-role').textContent = ROLE_NAMES[state.user.role] || state.user.role;
+
+  // 课程下拉
+  const sel = $('course-select');
+  sel.innerHTML = state.courses.map(c =>
+    `<option value="${c.id}">${esc(c.code)} ${esc(c.name)}${c.kb_status === '启用' ? '' : '（知识库停用）'}</option>`
+  ).join('');
+  state.courseId = state.courses.length ? state.courses[0].id : null;
+
+  renderNav();
+  switchTab(state.tab || defaultTab());
+}
+
+function defaultTab() {
+  if (state.user.role === 'teacher' || state.user.role === 'admin') return 'stats';
+  return 'ask';
+}
+
+function renderNav() {
+  const tabs = [];
+  if (state.user.role !== 'admin') tabs.push({ id: 'ask', label: '💬 提问' });
+  if (state.user.role !== 'admin') tabs.push({ id: 'history', label: '🕘 我的历史' });
+  if (state.user.role === 'teacher' || state.user.role === 'admin') tabs.push({ id: 'stats', label: '📊 未命中问题' });
+  if (state.user.role === 'admin') tabs.push({ id: 'params', label: '⚙️ 参数配置' });
+  if (state.user.role === 'admin') tabs.push({ id: 'logs', label: '📋 操作日志' });
+
+  $('nav').innerHTML = tabs.map(t =>
+    `<div class="nav-item" data-tab="${t.id}" onclick="switchTab('${t.id}')">${t.label}</div>`
+  ).join('');
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  ['ask', 'history', 'stats', 'params', 'logs'].forEach(id => {
+    const el = $('panel-' + id);
+    if (el) el.classList.toggle('hidden', id !== tab);
+  });
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.tab === tab);
+  });
+  if (tab === 'history') loadHistory();
+  if (tab === 'stats') loadStats();
+  if (tab === 'params') loadParams();
+  if (tab === 'logs') loadLogs();
+}
+
+function onCourseChange() {
+  state.courseId = Number($('course-select').value);
+  if (state.tab === 'history') loadHistory();
+  if (state.tab === 'stats') loadStats();
+}
+
+/* ---------- 提问 ---------- */
+function addUserMsg(text) {
+  const chat = $('chat');
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollIntoView({ block: 'end' });
+}
+
+function renderAnswer(data) {
+  const chat = $('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot';
+
+  let badge = '';
+  if (data.status === '已生成') badge = '<span class="badge ok">已生成</span>';
+  else if (data.status === '已拒答') badge = '<span class="badge gray">已拒答</span>';
+  else badge = `<span class="badge gray">${esc(data.status)}</span>`;
+
+  let cites = '';
+  if (data.citations && data.citations.length) {
+    cites = '<div class="cites">' + data.citations.map(c => `
+      <details class="cite">
+        <summary>📄 《${esc(c.material_name)}》第 ${c.page_no} 页 · 引用 ${c.seq}</summary>
+        <div class="excerpt">${esc(c.excerpt)}</div>
+      </details>`).join('') + '</div>';
+  } else {
+    cites = '<div class="tag">（无引用）</div>';
+  }
+
+  wrap.innerHTML = `
+    <div class="ans-card">
+      <div>${badge}<span class="score">相关度 ${Number(data.best_score || 0).toFixed(2)}</span></div>
+      <div class="ans-text">${esc(data.answer)}</div>
+      ${cites}
+    </div>`;
+  chat.appendChild(wrap);
+  chat.scrollIntoView({ block: 'end' });
+}
+
+async function ask() {
+  const input = $('question-input');
+  const q = input.value.trim();
+  if (!q) return;
+  if (!state.courseId) { toast('请先选择课程'); return; }
+  input.value = '';
+  addUserMsg(q);
+  const btn = $('ask-btn'); btn.disabled = true;
+  try {
+    const data = await api('/api/ask', { method: 'POST', body: { course_id: state.courseId, question: q } });
+    renderAnswer(data);
+  } catch (e) {
+    renderAnswer({ status: '失败', answer: e.message, best_score: 0, citations: [] });
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+/* ---------- 历史 ---------- */
+async function loadHistory() {
+  const box = $('history-box');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const rows = await api('/api/history?course_id=' + (state.courseId || ''));
+    if (!rows.length) { box.innerHTML = '<div class="empty">还没有提问记录</div>'; return; }
+    box.innerHTML = '<table><thead><tr><th>问题</th><th>状态</th><th>时间</th></tr></thead><tbody>' +
+      rows.map(r => `<tr><td>${esc(r.question)}</td>
+        <td>${r.status === '已拒答' ? '<span class="badge gray">已拒答</span>' : '<span class="badge ok">' + esc(r.status) + '</span>'}</td>
+        <td class="tag">${esc(r.created_at || '')}</td></tr>`).join('') +
+      '</tbody></table>';
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- 统计 ---------- */
+async function loadStats() {
+  const box = $('stats-box');
+  const row = $('stat-row');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const d = await api('/api/stats?course_id=' + (state.courseId || ''));
+    row.innerHTML = `
+      <div class="stat"><div class="num">${d.total}</div><div class="lbl">提问总数</div></div>
+      <div class="stat"><div class="num">${d.refused}</div><div class="lbl">未命中（拒答）</div></div>
+      <div class="stat"><div class="num">${Object.values(d.feedback || {}).reduce((a, b) => a + b, 0)}</div><div class="lbl">学生反馈数</div></div>`;
+    if (!d.unanswered.length) { box.innerHTML = '<div class="empty">暂无未命中问题 🎉</div>'; return; }
+    box.innerHTML = '<table><thead><tr><th>提问原文</th><th>时间</th></tr></thead><tbody>' +
+      d.unanswered.map(u => `<tr><td>${esc(u.question)}</td><td class="tag">${esc(u.created_at || '')}</td></tr>`).join('') +
+      '</tbody></table>';
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- 参数 ---------- */
+async function loadParams() {
+  const box = $('params-box');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const list = await api('/api/params');
+    box.innerHTML = '<table><thead><tr><th>参数</th><th>说明</th><th>当前值</th><th>范围</th><th></th></tr></thead><tbody>' +
+      list.map(p => `<tr>
+        <td><code>${esc(p.key)}</code></td>
+        <td>${esc(p.description || '')}</td>
+        <td><input class="param-input" id="p-${esc(p.key)}" value="${esc(p.value)}"></td>
+        <td class="tag">${p.min_value} ~ ${p.max_value}</td>
+        <td><button class="btn ghost" style="padding:5px 10px;font-size:12px" onclick="saveParam('${esc(p.key)}')">保存</button></td>
+      </tr>`).join('') + '</tbody></table>';
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+async function saveParam(key) {
+  const val = $('p-' + key).value;
+  try {
+    await api('/api/params', { method: 'POST', body: { key: key, value: val } });
+    toast('已保存：' + key + ' = ' + val);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/* ---------- 日志 ---------- */
+async function loadLogs() {
+  const box = $('logs-box');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const rows = await api('/api/logs');
+    if (!rows.length) { box.innerHTML = '<div class="empty">暂无日志</div>'; return; }
+    box.innerHTML = '<table><thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>对象</th><th>变更</th></tr></thead><tbody>' +
+      rows.map(r => `<tr>
+        <td class="tag">${esc(r.created_at || '')}</td>
+        <td>${esc(r.actor_id || '')}</td>
+        <td>${esc(r.action)}</td>
+        <td>${esc(r.target || '')}</td>
+        <td class="tag">${esc(r.before_val || '')} → ${esc(r.after_val || '')}</td>
+      </tr>`).join('') + '</tbody></table>';
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- 启动 ---------- */
+(async function boot() {
+  if (state.token) {
+    try { await enterApp(); return; } catch (e) {}
+  }
+  $('login-view').classList.remove('hidden');
+})();
+</script>
+</body>
+</html>
