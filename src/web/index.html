@@ -143,6 +143,7 @@
     cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .hist-item:hover { background: var(--panel); color: var(--text); }
+  .hist-item.active { background: var(--panel); color: var(--brand); font-weight: 600; }
   .side-foot { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
   .user-chip { display: flex; align-items: center; gap: 9px; padding: 6px 6px; }
   .avatar {
@@ -345,7 +346,7 @@
 
     <div id="nav"></div>
 
-    <div class="side-label" id="hist-label">我的提问</div>
+    <div class="side-label" id="hist-label">历史对话</div>
     <div class="history-list" id="history-list"></div>
 
     <div class="side-foot">
@@ -427,7 +428,8 @@ let state = {
   courseId: null,
   tab: '',
   messages: [],
-  historyRows: [],
+  conversations: [],
+  conversationId: null,
   busy: false,
   theme: localStorage.getItem('qa_theme') || 'light'
 };
@@ -528,7 +530,7 @@ async function enterApp() {
 
   renderNav();
   renderSuggests();
-  loadHistoryList();
+  loadConversations();
   switchTab(defaultTab());
 }
 
@@ -576,8 +578,10 @@ function quickAsk(text) {
 
 function onCourseChange() {
   state.courseId = Number($('course-select').value);
+  state.conversationId = null;
   state.messages = [];
   renderChat();
+  loadConversations();
   if (state.tab === 'stats') loadStats();
 }
 
@@ -603,9 +607,11 @@ function switchTab(tab) {
 
 /* ---------- 对话 ---------- */
 function newChat() {
+  state.conversationId = null;
   state.messages = [];
   renderChat();
   $('question-input').value = '';
+  loadConversations();
   $('question-input').focus();
 }
 
@@ -738,13 +744,16 @@ async function ask() {
   state.busy = true;
   $('ask-btn').disabled = true;
   try {
-    const data = await api('/api/ask', { method: 'POST', body: { course_id: state.courseId, question: q } });
+    const body = { course_id: state.courseId, question: q };
+    if (state.conversationId) body.conversation_id = state.conversationId;
+    const data = await api('/api/ask', { method: 'POST', body });
+    if (data.conversation_id) state.conversationId = data.conversation_id;
     Object.assign(pending, {
       status: data.status, answer: data.answer, citations: data.citations || [],
       best_score: data.best_score || 0, qa_id: data.qa_id, _stream: true, pending: false
     });
     renderChat();
-    loadHistoryList();
+    loadConversations();
   } catch (e) {
     Object.assign(pending, { status: '失败', answer: e.message, pending: false });
     renderChat();
@@ -773,31 +782,36 @@ function openSources(m) {
   document.body.appendChild(mask);
 }
 
-/* ---------- 历史列表 ---------- */
-async function loadHistoryList() {
+/* ---------- 历史对话 ---------- */
+async function loadConversations() {
   if (state.user.role !== 'student') return;
   const box = $('history-list');
   try {
-    const rows = await api('/api/history?course_id=' + (state.courseId || ''));
-    state.historyRows = rows;
-    if (!rows.length) { box.innerHTML = '<div class="hist-item">暂无历史提问</div>'; return; }
-    box.innerHTML = rows.map((r, i) =>
-      `<div class="hist-item" onclick="openHistory(${i})" title="${esc(r.question)}">${esc(r.question)}</div>`).join('');
+    const rows = await api('/api/conversations');
+    state.conversations = rows;
+    if (!rows.length) { box.innerHTML = '<div class="hist-item">还没有对话</div>'; return; }
+    box.innerHTML = rows.map(r =>
+      `<div class="hist-item${r.id === state.conversationId ? ' active' : ''}" onclick="openConversation(${r.id})" title="${esc(r.title)}">${esc(r.title)}</div>`
+    ).join('');
   } catch (e) { box.innerHTML = ''; }
 }
 
-function openHistory(i) {
-  const r = (state.historyRows || [])[i];
-  if (!r) return;
-  state.messages = [
-    { role: 'user', text: r.question },
-    {
-      role: 'bot', status: r.status, answer: r.answer || '',
-      citations: r.citations || [], best_score: 0, qa_id: r.id
-    }
-  ];
-  switchTab('chat');
-  renderChat();
+async function openConversation(id) {
+  try {
+    const d = await api('/api/conversations/' + id);
+    state.conversationId = id;
+    state.messages = [];
+    (d.messages || []).forEach(m => {
+      state.messages.push({ role: 'user', text: m.question });
+      state.messages.push({
+        role: 'bot', status: m.status, answer: m.answer || '',
+        citations: m.citations || [], best_score: 0, qa_id: m.id
+      });
+    });
+    switchTab('chat');
+    renderChat();
+    loadConversations();
+  } catch (e) { toast(e.message); }
 }
 
 /* ---------- 教师统计 ---------- */
