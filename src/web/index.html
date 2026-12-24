@@ -923,6 +923,8 @@ function hashParam(name) {
       state.token = data.token;
       localStorage.setItem('qa_token', data.token);
       await enterApp();
+      const tab = hashParam('tab');
+      if (tab) switchTab(tab);
       const q = hashParam('q');
       if (q && state.user.role === 'student') quickAsk(q);
       return;
