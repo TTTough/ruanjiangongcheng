@@ -1,4 +1,4 @@
-"""M4 使用统计与反馈处理：未命中问题清单、反馈汇总、反馈提交。"""
+"""M4 使用统计与反馈处理：未命中问题清单、反馈汇总、反馈提交、每日统计。"""
 
 FB_TYPES = ("答案有用", "答案无用", "引用有误")
 
@@ -36,3 +36,22 @@ def submit_feedback(conn, qa_id, user_id, fb_type, citation_id=None, note=""):
     )
     conn.commit()
     return cur.lastrowid
+
+
+def daily_counts(conn, course_id, days=7):
+    """最近 N 天每天的提问量与拒答量（按日期升序），供教师端趋势图使用。"""
+    rows = conn.execute(
+        """
+        SELECT date(created_at) AS d,
+               COUNT(*) AS total,
+               SUM(CASE WHEN status = '已拒答' THEN 1 ELSE 0 END) AS refused
+        FROM qa_records
+        WHERE course_id = ? AND date(created_at) >= date('now', 'localtime', ?)
+        GROUP BY d ORDER BY d
+        """,
+        (course_id, "-%d days" % (days - 1)),
+    ).fetchall()
+    return [
+        {"date": r["d"], "total": r["total"], "refused": r["refused"] or 0}
+        for r in rows
+    ]
