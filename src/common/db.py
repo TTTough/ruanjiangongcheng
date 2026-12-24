@@ -57,6 +57,15 @@ CREATE TABLE IF NOT EXISTS chunk_terms (
   PRIMARY KEY (chunk_id, term)
 );
 
+CREATE TABLE IF NOT EXISTS conversations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  course_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS qa_records (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   course_id INTEGER NOT NULL,
@@ -65,6 +74,7 @@ CREATE TABLE IF NOT EXISTS qa_records (
   answer TEXT,
   status TEXT NOT NULL DEFAULT '已提交',
   elapsed_ms INTEGER DEFAULT 0,
+  conversation_id INTEGER,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -110,6 +120,14 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 """
 
 
+def _ensure_columns(conn):
+    """旧数据库的字段补齐（qa_records.conversation_id 为后加字段）。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(qa_records)")}
+    if "conversation_id" not in cols:
+        conn.execute("ALTER TABLE qa_records ADD COLUMN conversation_id INTEGER")
+        conn.commit()
+
+
 def connect(db_path=None):
     """打开数据库并确保表结构存在。db_path 传 ':memory:' 用于测试。"""
     path = db_path if db_path not in (None, "") else DEFAULT_DB_PATH
@@ -118,4 +136,5 @@ def connect(db_path=None):
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _ensure_columns(conn)
     return conn

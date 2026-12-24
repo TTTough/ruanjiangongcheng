@@ -52,17 +52,41 @@ ruanjiangongcheng/
 
 ## 运行方式
 
-待补充（技术栈确定后填写启动命令）。
+环境：Python 3.10+，仅用标准库 + 可选的 `pymupdf`（解析 PDF）。无需安装其他依赖。
+
+```bash
+# 1. 生成演示数据（首次运行；已有数据会跳过）
+python -m src.seed
+
+# 2. 启动服务
+python -m src.server
+```
+
+浏览器打开 <http://127.0.0.1:8000>。
+
+演示账号（密码均为 `123456`）：
+
+| 账号 | 角色 | 能做什么 |
+| --- | --- | --- |
+| `student1` | 学生 | 选课程提问、看带引用的答案、查历史 |
+| `teacher1` | 教师 | 看未命中问题清单、反馈统计 |
+| `admin` | 系统管理员 | 改参数、查操作日志 |
+
+清空重来：`python -m src.seed --force`（会删除 `data/app.db` 并重建）。
 
 ## 测试方式
 
-待补充（技术栈确定后填写测试命令）。
+```bash
+python -m unittest discover -s tests
+```
+
+共 22 个测试（M1 10、M2 3、M3 5、M4 4），全部通过。
 
 ## 文档索引
 
 | 文档 | 位置 | 状态 |
 | --- | --- | --- |
-| 需求规格说明书 | `docs/requirements.md` | 待编写 |
+| 需求规格说明书 | `docs/requirements.md` | V0.9 基线 |
 | 架构设计 | `docs/architecture.md` | 待编写 |
 | 接口文档 | `docs/api.md` | 待编写 |
 | 测试计划 | `docs/test-plan.md` | 待编写 |
