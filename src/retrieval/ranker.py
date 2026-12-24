@@ -4,7 +4,7 @@ from collections import Counter
 
 from src.common import config
 from src.common.text import tokenize
-from src.retrieval.keyword import keyword_score
+from src.retrieval.keyword import keyword_score, matched_terms
 
 
 def _load_course_chunks(conn, course_id):
@@ -78,7 +78,7 @@ def _cosine(q_tokens, terms, idf):
     return dot / (math.sqrt(qn) * math.sqrt(dn))
 
 
-def hybrid_search(conn, course_id, query, top_k=None):
+def hybrid_search(conn, course_id, query, top_k=None, min_score=0.0):
     """返回按相关度降序的候选资料块列表。
 
     每项：chunk_id / content / page_no / material_id / material_name / score
@@ -100,8 +100,9 @@ def hybrid_search(conn, course_id, query, top_k=None):
         kw = keyword_score(q_tokens, ch["content"])
         sem = _cosine(q_tokens, term_map.get(ch["chunk_id"], {}), idf)
         score = round(0.5 * kw + 0.5 * sem, 4)
-        if score > 0:
+        if score > 0 and score >= min_score:
             ch["score"] = score
+            ch["matched_terms"] = matched_terms(q_tokens, ch["content"])
             results.append(ch)
 
     results.sort(key=lambda item: item["score"], reverse=True)

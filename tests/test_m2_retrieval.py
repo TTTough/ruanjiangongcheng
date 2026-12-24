@@ -36,5 +36,14 @@ class TestRetrieval(unittest.TestCase):
         self.assertLessEqual(len(results), 1)
 
 
+    def test_matched_terms_included(self):
+        results = ranker.hybrid_search(self.conn, self.course_id, "梯度消失")
+        self.assertIn("梯度", results[0]["matched_terms"])
+
+    def test_min_score_filters_results(self):
+        results = ranker.hybrid_search(self.conn, self.course_id, "梯度消失", min_score=0.9)
+        self.assertEqual([], results)
+
+
 if __name__ == "__main__":
     unittest.main()
