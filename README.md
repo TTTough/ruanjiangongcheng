@@ -87,7 +87,7 @@ python -m unittest discover -s tests
 | 文档 | 位置 | 状态 |
 | --- | --- | --- |
 | 需求规格说明书 | `docs/requirements.md` | V0.9 基线 |
-| 架构设计 | `docs/architecture.md` | 待编写 |
-| 接口文档 | `docs/api.md` | 待编写 |
-| 测试计划 | `docs/test-plan.md` | 待编写 |
+| 架构设计 | `docs/architecture.md` | 已定稿 |
+| 接口文档 | `docs/api.md` | 已定稿 |
+| 测试计划 | `docs/test-plan.md` | 已定稿（27 项执行结果） |
 | AI 使用记录 | `docs/ai-usage-log.md` | 使用中 |
